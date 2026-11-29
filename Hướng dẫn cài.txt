@@ -1,0 +1,48 @@
+SMILE — nhắc bạn mỉm cười và hít thở, để mỗi ngày sống vui hơn
+=====================================================================
+
+Yêu cầu: máy Mac chạy macOS 14 (Sonoma) trở lên. Dùng được cho cả Mac chip Apple và Mac Intel.
+
+
+CÀI ĐẶT
+-------
+1. Kéo biểu tượng "Smile" vào thư mục Applications (trong cửa sổ này).
+2. Mở thư mục Applications và nhấp đúp vào "Smile".
+
+Lần đầu mở, máy Mac sẽ báo không mở được vì ứng dụng không tải từ App Store.
+Đây là chuyện bình thường. Cách mở:
+
+3. Bấm "Xong" (hoặc "OK") để tắt thông báo đó.
+4. Mở  > Cài đặt hệ thống (System Settings) > Quyền riêng tư & Bảo mật (Privacy & Security).
+5. Kéo xuống dưới cùng, sẽ thấy dòng nói về "Smile". Bấm "Vẫn mở" (Open Anyway),
+   rồi nhập mật khẩu máy nếu được hỏi.
+6. Khi ứng dụng xin dùng camera, bấm "Cho phép".
+
+Từ lần sau ứng dụng mở bình thường, không phải làm lại các bước này.
+
+
+SỬ DỤNG
+-------
+- Ứng dụng nằm trên thanh menu ở góc trên bên phải màn hình (biểu tượng một nét cong nhỏ).
+  Không có cửa sổ chính.
+- Mặc định, khi bạn bật camera (gọi video, họp Zoom, Google Meet…), một ô nhỏ tự hiện ở giữa
+  mép trên màn hình, sát camera. Tắt camera thì ô tự ẩn.
+- Muốn có ô nhắc bên mình cả ngày, kể cả lúc làm việc bình thường: bấm biểu tượng trên thanh
+  menu và chọn "Luôn bật".
+- Nét cong nhỏ trong ô cho biết nét mặt: cong xuống là đang cười, ngang là bình thường,
+  cong lên là đang nghiêm hoặc căng.
+- Lần đầu dùng, nét cong nhấp nháy khoảng 8 giây để làm quen gương mặt bình thường của bạn.
+  Hãy giữ nét mặt tự nhiên như mọi ngày.
+- Vạch màu đổi dần từ xanh sang vàng, cam rồi đỏ khi bạn nghiêm mặt lâu. Đến đỏ, ô sẽ nhắc
+  bạn mỉm cười. Cười một cái là vạch mát lại về màu xanh.
+- Định kỳ (mặc định 20 phút), ô chuyển màu tím và hướng dẫn hít vào, thở ra theo nhịp vạch.
+- Có thể kéo ô đi chỗ khác. Bấm chuột phải vào ô hoặc bấm biểu tượng trên thanh menu để:
+    • chỉnh thời gian nhắc cười, kéo thanh độ nhạy nhận nụ cười (10 mức)
+    • chỉnh khoảng cách nhắc thở (5 đến 60 phút) và số nhịp thở; có thể nhắc theo
+      đúng giờ đồng hồ (:00, :15, :30, :45); có thể bật nhắc thở
+      cả khi không dùng camera
+    • bật "Mở cùng máy" để ứng dụng tự chạy khi bật máy
+
+Riêng tư: hình ảnh từ camera chỉ được xử lý ngay trên máy, không lưu và không gửi đi đâu.
+Lưu ý: khi chia sẻ màn hình, nên chia sẻ một cửa sổ thay vì toàn màn hình để người khác
+không thấy ô nhắc.
