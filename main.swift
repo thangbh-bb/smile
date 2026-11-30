@@ -1023,6 +1023,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     func menuNeedsUpdate(_ m: NSMenu) {
         m.removeAllItems()
+        // 1. Trạng thái
         let status: String
         if AVCaptureDevice.authorizationStatus(for: .video) != .authorized { status = "Chưa có quyền dùng camera" }
         else if active {
@@ -1030,75 +1031,102 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             status = calibration != nil ? "Đang làm quen mặt bạn…" : "Đang theo dõi · cười \(pct)% thời gian"
         } else if Prefs.mode == .off { status = "Đang tắt" }
         else { status = "Đang chờ camera bật…" }
-        let head = NSMenuItem(title: status, action: nil, keyEquivalent: ""); head.isEnabled = false
-        m.addItem(head)
+        m.addItem(label(status))
+        if (active || Prefs.breathAlways), let next = nextBreathDate() {
+            let f = DateFormatter(); f.dateFormat = "HH:mm"
+            m.addItem(label("Lần thở tới: \(f.string(from: next))"))
+        }
         if AVCaptureDevice.authorizationStatus(for: .video) == .denied {
             m.addItem(item("Mở cài đặt quyền camera…", #selector(openCameraSettings)))
         }
         m.addItem(.separator())
-        for (title, mode) in [("Tự bật khi camera bật (gọi video…)", Mode.auto), ("Luôn bật", .always), ("Tắt", .off)] {
-            let it = item(title, #selector(setMode(_:))); it.representedObject = mode.rawValue
-            it.state = Prefs.mode == mode ? .on : .off; m.addItem(it)
-        }
+        if breathStart != nil { m.addItem(item("Bỏ qua lần thở này", #selector(skipBreath))) }
+        else { m.addItem(item("Thở ngay bây giờ", #selector(breatheNow))) }
         m.addItem(.separator())
-        m.addItem(submenu("Nhắc khi không cười", [("30 giây", 30.0), ("1 phút", 60), ("2 phút", 120), ("3 phút", 180)],
-                          current: Prefs.noSmileSec, #selector(setNoSmile(_:))))
+
+        // 2. Cài đặt, gom theo nhóm; tên nhóm cho biết đang chọn gì
+        let modes: [(String, String, Mode)] = [("Tự bật khi camera bật (gọi video…)", "theo camera", .auto),
+                                                ("Luôn bật", "luôn bật", .always), ("Tắt", "đang tắt", .off)]
+        let modeMenu = NSMenu()
+        for (title, _, mode) in modes {
+            let it = item(title, #selector(setMode(_:))); it.representedObject = mode.rawValue
+            it.state = Prefs.mode == mode ? .on : .off; modeMenu.addItem(it)
+        }
+        let modeShort = modes.first { $0.2 == Prefs.mode }?.1 ?? ""
+        m.addItem(group("Bật Smile: \(modeShort)", modeMenu))
+
+        let smileOpts: [(String, Double)] = [("30 giây", 30), ("1 phút", 60), ("2 phút", 120), ("3 phút", 180)]
+        let smileMenu = NSMenu()
+        smileMenu.addItem(.sectionHeader(title: "Nhắc khi không cười trong"))
+        addOptions(smileMenu, smileOpts, current: Prefs.noSmileSec, #selector(setNoSmile(_:)))
+        smileMenu.addItem(.separator())
         let sv = SliderMenuView(title: "Độ nhạy nhận nụ cười", left: "Khó tính", right: "Cười mỉm cũng tính",
                                 value: Prefs.sensitivityLevel)
         sv.onChange = { Prefs.sensitivityLevel = $0 }
         let sItem = NSMenuItem(); sItem.view = sv
-        m.addItem(sItem)
-        m.addItem(.separator())
+        smileMenu.addItem(sItem)
+        smileMenu.addItem(.separator())
+        smileMenu.addItem(item("Thử nhắc", #selector(testNudge)))
+        smileMenu.addItem(item("Làm quen lại mặt mình", #selector(recalibrate)))
+        let smileShort = smileOpts.first { abs($0.1 - Prefs.noSmileSec) < 0.001 }?.0 ?? ""
+        m.addItem(group("Nhắc cười: sau \(smileShort)", smileMenu))
+
         let breathOpts: [(String, Double)] = [("Tắt", 0), ("Mỗi 5 phút", 5), ("Mỗi 10 phút", 10), ("Mỗi 15 phút", 15),
                                               ("Mỗi 20 phút", 20), ("Mỗi 30 phút", 30), ("Mỗi 45 phút", 45), ("Mỗi 60 phút", 60)]
-        m.addItem(submenu("Nhắc thở", breathOpts, current: Prefs.breathMin, #selector(setBreathMin(_:))))
-        m.addItem(submenu("Số nhịp mỗi lần thở", [("1 nhịp (10 giây)", 1), ("3 nhịp (30 giây)", 3), ("5 nhịp (50 giây)", 5)],
-                          current: Double(Prefs.breathCycles), #selector(setBreathCycles(_:))))
-        let onClock = item("Theo giờ đồng hồ (:00, :15, :30…)", #selector(toggleBreathOnClock))
-        onClock.state = Prefs.breathOnClock ? .on : .off
-        m.addItem(onClock)
-        if (active || Prefs.breathAlways), let next = nextBreathDate() {
-            let f = DateFormatter(); f.dateFormat = "HH:mm"
-            let n = NSMenuItem(title: "Lần thở tới: \(f.string(from: next))", action: nil, keyEquivalent: ""); n.isEnabled = false
-            m.addItem(n)
-        }
-        let sound = item("Kêu chuông nhỏ khi bắt đầu thở", #selector(toggleBreathSound))
-        sound.state = Prefs.breathSound ? .on : .off
-        m.addItem(sound)
-        let always = item("Nhắc thở cả khi không dùng camera", #selector(toggleBreathAlways))
-        always.state = Prefs.breathAlways ? .on : .off
-        m.addItem(always)
-        if breathStart != nil { m.addItem(item("Bỏ qua lần thở này", #selector(skipBreath))) }
-        else { m.addItem(item("Thở ngay bây giờ", #selector(breatheNow))) }
+        let breathMenu = NSMenu()
+        breathMenu.addItem(.sectionHeader(title: "Bao lâu nhắc một lần"))
+        addOptions(breathMenu, breathOpts, current: Prefs.breathMin, #selector(setBreathMin(_:)))
+        breathMenu.addItem(check("Đúng mốc giờ đồng hồ (:00, :15, :30…)", Prefs.breathOnClock, #selector(toggleBreathOnClock)))
+        breathMenu.addItem(.separator())
+        breathMenu.addItem(.sectionHeader(title: "Mỗi lần thở"))
+        addOptions(breathMenu, [("1 nhịp (10 giây)", 1), ("3 nhịp (30 giây)", 3), ("5 nhịp (50 giây)", 5)],
+                   current: Double(Prefs.breathCycles), #selector(setBreathCycles(_:)))
+        breathMenu.addItem(.separator())
+        breathMenu.addItem(check("Kêu chuông khi bắt đầu thở", Prefs.breathSound, #selector(toggleBreathSound)))
+        breathMenu.addItem(check("Nhắc cả khi không dùng camera", Prefs.breathAlways, #selector(toggleBreathAlways)))
+        let breathShort = Prefs.breathMin <= 0 ? "tắt"
+            : (breathOpts.first { abs($0.1 - Prefs.breathMin) < 0.001 }?.0.lowercased() ?? "")
+        m.addItem(group("Nhắc thở: \(breathShort)", breathMenu))
+
+        let pillMenu = NSMenu()
+        pillMenu.addItem(check("Đi theo màn hình đang làm việc", Prefs.followScreen, #selector(toggleFollowScreen)))
+        pillMenu.addItem(check("Hiện khi chia sẻ màn hình", Prefs.showInShare, #selector(toggleShowInShare)))
+        pillMenu.addItem(.separator())
+        pillMenu.addItem(item("Đưa về gần camera", #selector(resetPosition)))
+        m.addItem(group("Ô nhắc", pillMenu))
         m.addItem(.separator())
-        m.addItem(item("Làm quen lại mặt mình", #selector(recalibrate)))
-        m.addItem(item("Thử nhắc", #selector(testNudge)))
-        m.addItem(item("Đưa ô nhắc về gần camera", #selector(resetPosition)))
-        let follow = item("Đi theo màn hình đang làm việc", #selector(toggleFollowScreen))
-        follow.state = Prefs.followScreen ? .on : .off
-        m.addItem(follow)
-        let share = item("Hiện ô nhắc khi chia sẻ màn hình", #selector(toggleShowInShare))
-        share.state = Prefs.showInShare ? .on : .off
-        m.addItem(share)
-        let login = item("Mở cùng máy", #selector(toggleLogin))
-        login.state = SMAppService.mainApp.status == .enabled ? .on : .off
-        m.addItem(login)
-        m.addItem(.separator())
-        let ver = NSMenuItem(title: "Phiên bản \(Updater.currentVersion)", action: nil, keyEquivalent: "")
-        ver.isEnabled = false
-        m.addItem(ver)
+
+        // 3. Ứng dụng
+        m.addItem(check("Mở cùng máy", SMAppService.mainApp.status == .enabled, #selector(toggleLogin)))
         let unseen = UserDefaults.standard.string(forKey: "unseenWhatsNew") != nil
         m.addItem(item(unseen ? "Có gì mới ở bản \(Updater.currentVersion)  ●" : "Có gì mới…", #selector(showWhatsNew)))
         if let p = updater.pending {
             m.addItem(item("Cài bản \(p.info.version) ngay", #selector(installNow)))
-            if installFailedFor == p.info.build, let e = updater.lastError {
-                let err = NSMenuItem(title: "Không cài được: \(e)", action: nil, keyEquivalent: ""); err.isEnabled = false
-                m.addItem(err)
-            }
+            if installFailedFor == p.info.build, let e = updater.lastError { m.addItem(label("Không cài được: \(e)")) }
         } else if updater.enabled {
-            m.addItem(item(updater.checking ? "Đang kiểm tra cập nhật…" : "Kiểm tra cập nhật", #selector(checkUpdates)))
+            m.addItem(item(updater.checking ? "Đang kiểm tra cập nhật…" : "Kiểm tra cập nhật (đang dùng \(Updater.currentVersion))",
+                           #selector(checkUpdates)))
+        } else {
+            m.addItem(label("Phiên bản \(Updater.currentVersion)"))
         }
+        m.addItem(.separator())
         m.addItem(item("Thoát Smile", #selector(quit)))
+    }
+
+    func label(_ t: String) -> NSMenuItem {
+        let i = NSMenuItem(title: t, action: nil, keyEquivalent: ""); i.isEnabled = false; return i
+    }
+    func check(_ t: String, _ on: Bool, _ a: Selector) -> NSMenuItem {
+        let i = item(t, a); i.state = on ? .on : .off; return i
+    }
+    func group(_ t: String, _ sub: NSMenu) -> NSMenuItem {
+        let i = NSMenuItem(title: t, action: nil, keyEquivalent: ""); i.submenu = sub; return i
+    }
+    func addOptions(_ menu: NSMenu, _ opts: [(String, Double)], current: Double, _ a: Selector) {
+        for (t, v) in opts {
+            let i = item(t, a); i.representedObject = v; i.state = abs(v - current) < 0.001 ? .on : .off
+            menu.addItem(i)
+        }
     }
 
     @objc func checkUpdates() { updater.check(manual: true) }
@@ -1155,17 +1183,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     func item(_ t: String, _ a: Selector) -> NSMenuItem {
         let i = NSMenuItem(title: t, action: a, keyEquivalent: ""); i.target = self; return i
     }
-    func submenu(_ title: String, _ opts: [(String, Double)], current: Double, _ a: Selector) -> NSMenuItem {
-        let parent = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-        let sub = NSMenu()
-        for (t, v) in opts {
-            let i = item(t, a); i.representedObject = v; i.state = abs(v - current) < 0.001 ? .on : .off
-            sub.addItem(i)
-        }
-        parent.submenu = sub
-        return parent
-    }
-
     @objc func setMode(_ s: NSMenuItem) { Prefs.mode = Mode(rawValue: s.representedObject as! String)!; refresh() }
     @objc func setNoSmile(_ s: NSMenuItem) { Prefs.noSmileSec = s.representedObject as! Double }
     @objc func setBreathMin(_ s: NSMenuItem) {

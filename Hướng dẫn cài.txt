@@ -28,7 +28,7 @@ SỬ DỤNG
 - Mặc định, khi bạn bật camera (gọi video, họp Zoom, Google Meet…), một ô nhỏ tự hiện ở giữa
   mép trên màn hình, sát camera. Tắt camera thì ô tự ẩn.
 - Muốn có ô nhắc bên mình cả ngày, kể cả lúc làm việc bình thường: bấm biểu tượng trên thanh
-  menu và chọn "Luôn bật".
+  menu, chọn "Bật Smile" > "Luôn bật".
 - Nét cong nhỏ trong ô cho biết nét mặt: cong xuống là đang cười, ngang là bình thường,
   cong lên là đang nghiêm hoặc căng.
 - Lần đầu dùng, nét cong nhấp nháy khoảng 8 giây để làm quen gương mặt bình thường của bạn.
@@ -36,12 +36,12 @@ SỬ DỤNG
 - Vạch màu đổi dần từ xanh sang vàng, cam rồi đỏ khi bạn nghiêm mặt lâu. Đến đỏ, ô sẽ nhắc
   bạn mỉm cười. Cười một cái là vạch mát lại về màu xanh.
 - Định kỳ (mặc định 20 phút), ô chuyển màu tím và hướng dẫn hít vào, thở ra theo nhịp vạch.
-- Có thể kéo ô đi chỗ khác. Bấm chuột phải vào ô hoặc bấm biểu tượng trên thanh menu để:
-    • chỉnh thời gian nhắc cười, kéo thanh độ nhạy nhận nụ cười (10 mức)
-    • chỉnh khoảng cách nhắc thở (5 đến 60 phút) và số nhịp thở; có thể nhắc theo
-      đúng giờ đồng hồ (:00, :15, :30, :45); có thể bật nhắc thở
-      cả khi không dùng camera
-    • bật "Mở cùng máy" để ứng dụng tự chạy khi bật máy
+- Có thể kéo ô đi chỗ khác. Bấm chuột phải vào ô hoặc bấm biểu tượng trên thanh menu:
+    • "Nhắc cười": thời gian nhắc, thanh độ nhạy nhận nụ cười (10 mức), thử nhắc
+    • "Nhắc thở": khoảng cách nhắc (5 đến 60 phút) hoặc đúng mốc giờ đồng hồ (:00, :15…),
+      số nhịp, tiếng chuông, nhắc cả khi không dùng camera
+    • "Ô nhắc": đi theo màn hình đang làm việc, hiện khi chia sẻ màn hình
+    • "Mở cùng máy" để ứng dụng tự chạy khi bật máy
 
 Riêng tư: hình ảnh từ camera chỉ được xử lý ngay trên máy, không lưu và không gửi đi đâu.
 Khi chia sẻ màn hình, người xem mặc định không thấy ô nhắc, chỉ mình bạn thấy. Muốn họ thấy

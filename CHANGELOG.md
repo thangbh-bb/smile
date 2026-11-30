@@ -4,6 +4,10 @@ Mỗi bản mới được ghi ở đây, bản mới nhất ở trên cùng. �
 
 <!-- release.sh tự thêm bản mới vào ngay dưới dòng này -->
 
+## 1.6 · 30/11/2026
+- Menu gọn gàng hơn: cài đặt gom vào 4 nhóm Bật Smile, Nhắc cười, Nhắc thở, Ô nhắc
+- Tên mỗi nhóm cho biết đang chọn gì, không cần mở ra
+
 ## 1.5 · 30/11/2026
 - Thêm mục "Có gì mới" trong menu: xem thay đổi của từng bản
 - Sau mỗi lần tự cập nhật, ô nhắc báo bản mới và menu đánh dấu đến khi bạn xem
