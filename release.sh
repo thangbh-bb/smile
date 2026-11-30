@@ -23,6 +23,18 @@ fi
 . ./version.conf
 BUILD=$((BUILD + 1))
 printf '# Phiên bản hiện tại. release.sh tự tăng BUILD mỗi lần phát hành.\nVERSION=%s\nBUILD=%s\n' "$NEW_VERSION" "$BUILD" > version.conf
+# Ghi bản mới vào CHANGELOG.md (mỗi ý trong ghi chú cách nhau bằng dấu "; " thành một dòng)
+python3 - "$NEW_VERSION" "$NOTES" <<'PY'
+import sys, datetime
+v, notes = sys.argv[1], sys.argv[2]
+mark = "<!-- release.sh tự thêm bản mới vào ngay dưới dòng này -->"
+s = open("CHANGELOG.md", encoding="utf-8").read()
+if f"## {v} " not in s:
+    items = "\n".join(f"- {x.strip()}" for x in notes.split("; ") if x.strip())
+    entry = f"{mark}\n\n## {v} · {datetime.date.today():%d/%m/%Y}\n{items}"
+    s = s.replace(mark, entry, 1)
+    open("CHANGELOG.md", "w", encoding="utf-8").write(s)
+PY
 ./make-dmg.sh
 
 OUT=dist/update

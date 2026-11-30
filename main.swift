@@ -599,7 +599,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         Timer.scheduledTimer(withTimeInterval: 4 * 3600, repeats: true) { [weak self] _ in self?.updater.check(manual: false) }
         if let v = UserDefaults.standard.string(forKey: "justUpdatedTo") {
             UserDefaults.standard.removeObject(forKey: "justUpdatedTo")
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.flash("Đã cập nhật lên bản \(v)") }
+            UserDefaults.standard.set(v, forKey: "unseenWhatsNew") // đánh dấu "Có gì mới" trong menu đến khi xem
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                self.flash("Đã lên bản \(v) · xem có gì mới ở menu")
+            }
         }
     }
 
@@ -1084,6 +1087,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         let ver = NSMenuItem(title: "Phiên bản \(Updater.currentVersion)", action: nil, keyEquivalent: "")
         ver.isEnabled = false
         m.addItem(ver)
+        let unseen = UserDefaults.standard.string(forKey: "unseenWhatsNew") != nil
+        m.addItem(item(unseen ? "Có gì mới ở bản \(Updater.currentVersion)  ●" : "Có gì mới…", #selector(showWhatsNew)))
         if let p = updater.pending {
             m.addItem(item("Cài bản \(p.info.version) ngay", #selector(installNow)))
             if installFailedFor == p.info.build, let e = updater.lastError {
@@ -1097,6 +1102,52 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     }
 
     @objc func checkUpdates() { updater.check(manual: true) }
+
+    /// Cửa sổ "Có gì mới": lịch sử thay đổi của từng bản (đọc CHANGELOG.md đi kèm trong app).
+    @objc func showWhatsNew() {
+        UserDefaults.standard.removeObject(forKey: "unseenWhatsNew")
+        let raw = Bundle.main.url(forResource: "CHANGELOG", withExtension: "md")
+            .flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
+        let body = NSMutableAttributedString()
+        let normal: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.labelColor]
+        let head: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 14, weight: .semibold), .foregroundColor: NSColor.labelColor]
+        let current: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 14, weight: .bold), .foregroundColor: NSColor.controlAccentColor]
+        for line in raw.components(separatedBy: "\n") {
+            if line.hasPrefix("# ") || line.hasPrefix("<!--") || line.hasPrefix("Mỗi bản") { continue }
+            if line.hasPrefix("## ") {
+                let t = String(line.dropFirst(3))
+                let isCurrent = t.hasPrefix(Updater.currentVersion + " ")
+                if body.length > 0 { body.append(NSAttributedString(string: "\n", attributes: normal)) }
+                body.append(NSAttributedString(string: "Bản " + t + (isCurrent ? "  (đang dùng)" : "") + "\n",
+                                               attributes: isCurrent ? current : head))
+            } else if line.hasPrefix("- ") {
+                body.append(NSAttributedString(string: "•  " + line.dropFirst(2) + "\n", attributes: normal))
+            }
+        }
+        if body.length == 0 { body.append(NSAttributedString(string: "Chưa có ghi chú thay đổi.", attributes: normal)) }
+        let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 400, height: 260))
+        scroll.hasVerticalScroller = true
+        scroll.borderType = .noBorder
+        scroll.drawsBackground = false
+        let tv = NSTextView(frame: scroll.bounds)
+        tv.isEditable = false
+        tv.drawsBackground = false
+        tv.textContainerInset = NSSize(width: 2, height: 4)
+        tv.autoresizingMask = [.width]
+        tv.textStorage?.setAttributedString(body)
+        scroll.documentView = tv
+        let a = NSAlert()
+        a.messageText = "Smile có gì mới"
+        a.informativeText = "Bạn đang dùng bản \(Updater.currentVersion). Ứng dụng tự cập nhật, không cần cài lại."
+        a.accessoryView = scroll
+        a.addButton(withTitle: "Đóng")
+        if updater.enabled { a.addButton(withTitle: "Xem trên GitHub") }
+        NSApp.activate(ignoringOtherApps: true)
+        if a.runModal() == .alertSecondButtonReturn, let feed = updater.feedURL,
+           let r = feed.absoluteString.range(of: "/releases/") {
+            NSWorkspace.shared.open(URL(string: String(feed.absoluteString[..<r.lowerBound]) + "/releases")!)
+        }
+    }
     @objc func installNow() {
         if !updater.install(), let b = updater.pending?.info.build { installFailedFor = b }
     }

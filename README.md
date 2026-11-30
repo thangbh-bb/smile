@@ -16,7 +16,7 @@ Yêu cầu macOS 14 (Sonoma) trở lên, chạy được trên cả Mac chip App
 4. Khi bạn bật camera (gọi video, Zoom, Google Meet…), ô nhắc nhỏ tự hiện cạnh camera.
    Muốn ô nhắc luôn hiện, chọn **Luôn bật** ở biểu tượng trên thanh menu.
 
-Ứng dụng tự cập nhật lên bản mới, không cần cài lại.
+Ứng dụng tự cập nhật lên bản mới, không cần cài lại. Xem [mỗi bản có gì mới](CHANGELOG.md), hoặc trong app: biểu tượng trên thanh menu → **Có gì mới…**
 
 ## Riêng tư
 

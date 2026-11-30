@@ -10,6 +10,7 @@ rm -rf "build/Thở và Cười.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp icon/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+cp CHANGELOG.md "$APP/Contents/Resources/CHANGELOG.md" # "Có gì mới" trong menu
 cp sound/bell.wav "$APP/Contents/Resources/bell.wav" # tiếng chuông chùa khi bắt đầu thở (tạo bằng sound/make-bell.py)
 # Build cho cả Mac chip Apple (arm64) và Mac Intel (x86_64), rồi gộp lại
 TMP="$(mktemp -d)"
