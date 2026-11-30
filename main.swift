@@ -241,6 +241,11 @@ enum Prefs {
         get { d.bool(forKey: "breathAlways") }
         set { d.set(newValue, forKey: "breathAlways") }
     }
+    /// Cho người xem chia sẻ màn hình thấy ô nhắc (mặc định: giấu, chỉ mình bạn thấy).
+    static var showInShare: Bool {
+        get { d.bool(forKey: "showInShare") }
+        set { d.set(newValue, forKey: "showInShare") }
+    }
     /// Phát một tiếng chuông nhỏ khi bắt đầu nhắc thở.
     static var breathSound: Bool {
         get { d.object(forKey: "breathSound") == nil ? true : d.bool(forKey: "breathSound") }
@@ -629,7 +634,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         panel.hasShadow = true
         panel.isMovableByWindowBackground = true
         panel.hidesOnDeactivate = false
-        panel.sharingType = .none // cố gắng ẩn khỏi chia sẻ màn hình
+        // Mặc định giấu ô nhắc khỏi chia sẻ màn hình (người xem không thấy); bật trong menu nếu muốn họ thấy.
+        panel.sharingType = Prefs.showInShare ? .readOnly : .none
         panel.delegate = self
         pill = PillView(frame: NSRect(origin: .zero, size: compact))
         pill.autoresizingMask = [.width, .height]
@@ -1068,6 +1074,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         let follow = item("Đi theo màn hình đang làm việc", #selector(toggleFollowScreen))
         follow.state = Prefs.followScreen ? .on : .off
         m.addItem(follow)
+        let share = item("Hiện ô nhắc khi chia sẻ màn hình", #selector(toggleShowInShare))
+        share.state = Prefs.showInShare ? .on : .off
+        m.addItem(share)
         let login = item("Mở cùng máy", #selector(toggleLogin))
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         m.addItem(login)
@@ -1139,6 +1148,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     @objc func resetPosition() {
         Prefs.setAnchor(nil, for: screenID(currentScreen))
         placePanel(width: pill.expanded ? panel.frame.width : compact.width)
+    }
+    @objc func toggleShowInShare() {
+        Prefs.showInShare.toggle()
+        panel.sharingType = Prefs.showInShare ? .readOnly : .none
+        if Prefs.showInShare { flash("Người xem chia sẻ màn hình sẽ thấy ô này") }
     }
     @objc func toggleFollowScreen() {
         Prefs.followScreen.toggle()

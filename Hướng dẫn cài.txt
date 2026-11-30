@@ -44,5 +44,5 @@ SỬ DỤNG
     • bật "Mở cùng máy" để ứng dụng tự chạy khi bật máy
 
 Riêng tư: hình ảnh từ camera chỉ được xử lý ngay trên máy, không lưu và không gửi đi đâu.
-Lưu ý: khi chia sẻ màn hình, nên chia sẻ một cửa sổ thay vì toàn màn hình để người khác
-không thấy ô nhắc.
+Khi chia sẻ màn hình, người xem mặc định không thấy ô nhắc, chỉ mình bạn thấy. Muốn họ thấy
+(ví dụ khi giới thiệu Smile cho người khác), bật "Hiện ô nhắc khi chia sẻ màn hình" trong menu.
