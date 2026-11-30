@@ -50,11 +50,9 @@ fi
 python3 -c 'import json,sys; v,b,u,s,n=sys.argv[1:]; print(json.dumps({"version":v,"build":int(b),"url":u,"signature":s,"notes":n}, ensure_ascii=False, indent=2))' \
   "$NEW_VERSION" "$BUILD" "$ZIP_URL" "$SIG" "$NOTES" > "$OUT/appcast.json"
 cp dist/Smile.dmg "$OUT/Smile.dmg"
-# Giữ thêm tên cũ để link tải cũ (Tho-va-Cuoi.dmg) vẫn chạy
-cp dist/Smile.dmg "$OUT/Tho-va-Cuoi.dmg"
 
 if [ -n "$GITHUB_REPO" ]; then
-  gh release create "v$NEW_VERSION" "$OUT/appcast.json" "$OUT/$ZIP" "$OUT/Smile.dmg" "$OUT/Tho-va-Cuoi.dmg" \
+  gh release create "v$NEW_VERSION" "$OUT/appcast.json" "$OUT/$ZIP" "$OUT/Smile.dmg" \
     --repo "$GITHUB_REPO" --title "Smile $NEW_VERSION" --notes "$NOTES" --latest
   echo ""
   echo "Đã phát hành v$NEW_VERSION (build $BUILD) lên GitHub."
