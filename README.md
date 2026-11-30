@@ -100,3 +100,7 @@ Nếu muốn bản của bạn cài song song với bản gốc như hai app kh�
 | `icon/`, `sound/` | Biểu tượng app, tiếng chuông |
 | `video/` | Dựng video giới thiệu |
 | `Hướng dẫn cài.txt` | Hướng dẫn đi kèm trong file .dmg |
+
+## Giấy phép
+
+Mã nguồn phát hành theo [giấy phép MIT](LICENSE): ai cũng được dùng, sửa và chia sẻ lại, chỉ cần giữ dòng ghi tác giả.
