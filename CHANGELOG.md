@@ -4,6 +4,10 @@ Mỗi bản mới được ghi ở đây, bản mới nhất ở trên cùng. �
 
 <!-- release.sh tự thêm bản mới vào ngay dưới dòng này -->
 
+## 1.8 · 01/12/2026
+- Khi máy ngủ, màn hình tắt hoặc khoá, Smile ngủ theo: không nhắc thở, không kêu chuông, không dùng camera
+- Mở máy lại thì giờ nhắc thở tính từ lúc đó, không reo ngay
+
 ## 1.7 · 01/12/2026
 - 5 tiếng chuông nhắc thở để chọn (Nhắc thở → Tiếng chuông): chuông chùa, bát hát, chuông gió, đàn kalimba, chuông Tây Tạng
 - Tiếng chuông êm hơn, không còn tiếng gõ làm giật mình

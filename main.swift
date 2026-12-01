@@ -547,6 +547,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     var inMeeting = false
     /// Lý do đang tạm dừng camera: máy ngủ, màn hình tắt, màn hình khoá, chuyển sang người dùng khác.
     var pausedFor = Set<String>()
+    /// Máy đang ngủ/màn hình tắt/khoá: app "ngủ" theo, không làm gì cả.
+    var asleep: Bool { !pausedFor.isEmpty }
     var busyStreak = 0, idleStreak = 0
     var temp = 0.0, shownTemp = 0.0
     var smile = 0.0, tense = 0.0
@@ -607,13 +609,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         if Prefs.baseline == nil { calibration = [] }
 
         Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+            guard self?.asleep == false else { return } // máy ngủ: không dò camera, không nhắc thở, không cài cập nhật
             self?.pollMeeting()
             self?.checkBreath()
             self?.installUpdateIfIdle()
         }
-        Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] _ in self?.animate() }
+        Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
+            if self?.asleep == false { self?.animate() }
+        }
         // Theo màn hình đang làm việc: khi đổi app và định kỳ (bắt cả lúc kéo cửa sổ sang màn hình khác)
-        Timer.scheduledTimer(withTimeInterval: 0.8, repeats: true) { [weak self] _ in self?.followActiveScreen() }
+        Timer.scheduledTimer(withTimeInterval: 0.8, repeats: true) { [weak self] _ in
+            if self?.asleep == false { self?.followActiveScreen() }
+        }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification,
                                                           object: nil, queue: .main) { [weak self] _ in
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { self?.followActiveScreen() }
@@ -627,8 +634,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
         // Cập nhật: kiểm tra 20 giây sau khi mở, rồi mỗi 4 giờ
         updater.onMessage = { [weak self] m in self?.flash(m) }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { self.updater.check(manual: false) }
-        Timer.scheduledTimer(withTimeInterval: 4 * 3600, repeats: true) { [weak self] _ in self?.updater.check(manual: false) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { if !self.asleep { self.updater.check(manual: false) } }
+        Timer.scheduledTimer(withTimeInterval: 4 * 3600, repeats: true) { [weak self] _ in
+            if self?.asleep == false { self?.updater.check(manual: false) }
+        }
         if let v = UserDefaults.standard.string(forKey: "justUpdatedTo") {
             UserDefaults.standard.removeObject(forKey: "justUpdatedTo")
             UserDefaults.standard.set(v, forKey: "unseenWhatsNew") // đánh dấu "Có gì mới" trong menu đến khi xem
@@ -640,6 +649,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     /// Chỉ thay app khi không trong cuộc họp và không đang thở, để không làm phiền.
     func installUpdateIfIdle() {
+        guard !asleep else { return }
         guard let p = updater.pending else { return }
         // "Rảnh" = không có app nào đang dùng camera (không họp) và không đang hướng dẫn thở.
         // Không dựa vào `active` vì ở chế độ "Luôn bật" app luôn active.
@@ -649,6 +659,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     /// Hiện ô nhắc với một dòng chữ trong vài giây, kể cả khi đang không họp.
     func flash(_ text: String) {
+        guard !asleep else { return }
         if !active {
             panel.orderFrontRegardless()
             NSAnimationContext.runAnimationGroup { $0.duration = 0.3; panel.animator().alphaValue = 1 }
@@ -784,6 +795,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     // MARK: phát hiện cuộc họp
     // Khi Zoom, Google Meet (Chrome/Safari/Arc…) hay app họp nào bật camera, ô nhắc tự hiện.
     func pollMeeting() {
+        guard !asleep else { return }
         guard AVCaptureDevice.authorizationStatus(for: .video) == .authorized else { refresh(); return }
         let devices = AVCaptureDevice.DiscoverySession(
             deviceTypes: [.builtInWideAngleCamera, .external, .continuityCamera],
@@ -809,7 +821,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
                     self.probing = false
                     if still { self.idleStreak = 0; self.analyzer.start(device: self.meetingDevice) }
                     else { self.inMeeting = false; ulog("kết thúc họp"); self.analyzer.start(device: nil); self.refresh() }
-                    if !self.active { self.analyzer.stop() }
+                    if !self.active || self.asleep { self.analyzer.stop() }
                 }
                 return
             }
@@ -858,7 +870,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         if !on && why == "sleep" { pausedFor.remove("screen") }
         if !on { settleScreens() }
         ulog(on ? "tạm dừng camera (\(why))" : "hết tạm dừng (\(why)), còn: \(pausedFor.sorted())")
-        if on && breathStart != nil { endBreathing(skipped: true) }
+        if on {
+            // Máy ngủ/khoá: dừng chuông, bỏ lần thở đang dở (không hiện chữ), ẩn ô nhắc ngay.
+            chime?.stop()
+            if breathStart != nil { endBreathing(skipped: true, quiet: true) }
+            hideMessage()
+            panel.alphaValue = 0; panel.orderOut(nil)
+        } else if pausedFor.isEmpty {
+            // Quay lại: tính giờ nhắc thở từ lúc này, không reo ngay khi vừa mở máy.
+            lastBreath = CACurrentMediaTime()
+            lastBreathSlot = clockSlot(minutes: max(1, Prefs.breathMin)).0
+        }
         refresh()
         if !pausedFor.isEmpty { analyzer.stop() } // chắc chắn tắt, kể cả khi đang dò camera
     }
@@ -945,7 +967,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     // MARK: nhắc thở
     func checkBreath() {
         let m = Prefs.breathMin
-        guard m > 0, breathStart == nil, calibration == nil, messageUntil == 0,
+        guard m > 0, breathStart == nil, calibration == nil, messageUntil == 0, pausedFor.isEmpty,
               active || Prefs.breathAlways else { return }
         if Prefs.breathOnClock {
             // Theo giờ đồng hồ: mốc là bội số của khoảng nhắc tính từ 0:00 (vd 15 phút → :00 :15 :30 :45).
@@ -981,7 +1003,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     }
 
     func startBreathing() {
-        guard breathStart == nil else { return }
+        guard breathStart == nil, pausedFor.isEmpty else { return } // máy ngủ, màn hình tắt/khoá: không nhắc, không chuông
+        ulog("bắt đầu nhắc thở")
         if calibration != nil && active { return }
         // Nhịp đầu bắt đầu sau vài giây "gọi": ô nhảy nhẹ, sáng tím và (tuỳ chọn) kêu một tiếng chuông nhỏ.
         breathStart = CACurrentMediaTime() + Breath.intro
@@ -994,13 +1017,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         showMessage("Cùng thở nhé", seconds: nil, sizeFor: "Cùng thở nhé", trackWidth: 40)
     }
 
-    func endBreathing(skipped: Bool = false) {
+    func endBreathing(skipped: Bool = false, quiet: Bool = false) {
         breathStart = nil
         pill.attention(0, color: Breath.color)
         placePanel(width: panel.frame.width)
         temp = min(temp, 0.3) // thở xong thì "mát" lại
         lastBreath = CACurrentMediaTime()
         moodTarget = 1
+        if quiet { return }
         showMessage(skipped ? "Để lần sau nhé" : "Tốt lắm", seconds: 2.5)
         DispatchQueue.main.asyncAfter(deadline: .now() + 3.2) { self.fadeOutIfIdle() }
     }
