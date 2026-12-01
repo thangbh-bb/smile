@@ -4,6 +4,12 @@ Mỗi bản mới được ghi ở đây, bản mới nhất ở trên cùng. �
 
 <!-- release.sh tự thêm bản mới vào ngay dưới dòng này -->
 
+## 1.7 · 01/12/2026
+- 5 tiếng chuông nhắc thở để chọn (Nhắc thở → Tiếng chuông): chuông chùa, bát hát, chuông gió, đàn kalimba, chuông Tây Tạng
+- Tiếng chuông êm hơn, không còn tiếng gõ làm giật mình
+- Camera tự tắt khi máy ngủ, màn hình tắt hoặc khoá, bật lại khi bạn quay lại
+- Ô nhắc luôn về đúng chỗ cạnh camera sau khi máy thức dậy
+
 ## 1.6 · 30/11/2026
 - Menu gọn gàng hơn: cài đặt gom vào 4 nhóm Bật Smile, Nhắc cười, Nhắc thở, Ô nhắc
 - Tên mỗi nhóm cho biết đang chọn gì, không cần mở ra

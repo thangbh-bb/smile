@@ -11,7 +11,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp icon/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 cp CHANGELOG.md "$APP/Contents/Resources/CHANGELOG.md" # "Có gì mới" trong menu
-cp sound/bell.wav "$APP/Contents/Resources/bell.wav" # tiếng chuông chùa khi bắt đầu thở (tạo bằng sound/make-bell.py)
+cp sound/bell-*.wav "$APP/Contents/Resources/" # các tiếng chuông nhắc thở (tạo bằng sound/make-bells.py)
 # Build cho cả Mac chip Apple (arm64) và Mac Intel (x86_64), rồi gộp lại
 TMP="$(mktemp -d)"
 swiftc -O -swift-version 5 -target arm64-apple-macos14.0 -o "$TMP/arm64" main.swift

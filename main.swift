@@ -247,14 +247,28 @@ enum Prefs {
         set { d.set(newValue, forKey: "showInShare") }
     }
     /// Phát một tiếng chuông nhỏ khi bắt đầu nhắc thở.
-    static var breathSound: Bool {
-        get { d.object(forKey: "breathSound") == nil ? true : d.bool(forKey: "breathSound") }
-        set { d.set(newValue, forKey: "breathSound") }
+    static var breathSound: Bool { breathBell != "none" }
+    /// Tiếng chuông khi bắt đầu thở: "none" hoặc tên trong Bells.all (file bell-<tên>.wav trong app).
+    static var breathBell: String {
+        get {
+            if let v = d.string(forKey: "breathBell") { return v }
+            // từ bản cũ: đã tắt chuông thì giữ tắt
+            return d.object(forKey: "breathSound") != nil && !d.bool(forKey: "breathSound") ? "none" : "temple"
+        }
+        set { d.set(newValue, forKey: "breathBell") }
     }
     static var breathCycles: Int {
         get { let v = d.integer(forKey: "breathCycles"); return v > 0 ? v : 3 }
         set { d.set(newValue, forKey: "breathCycles") }
     }
+}
+
+/// Các tiếng chuông nhắc thở (tạo bằng sound/make-bells.py).
+enum Bells {
+    static let all: [(id: String, name: String)] = [
+        ("temple", "Chuông chùa"), ("bowl", "Bát hát"), ("chimes", "Chuông gió"),
+        ("kalimba", "Đàn kalimba"), ("tingsha", "Chuông Tây Tạng"),
+    ]
 }
 
 /// Nhịp thở: hít vào 4 giây, thở ra 6 giây (thở ra dài giúp thả lỏng).
@@ -531,6 +545,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     // trạng thái
     var active = false
     var inMeeting = false
+    /// Lý do đang tạm dừng camera: máy ngủ, màn hình tắt, màn hình khoá, chuyển sang người dùng khác.
+    var pausedFor = Set<String>()
     var busyStreak = 0, idleStreak = 0
     var temp = 0.0, shownTemp = 0.0
     var smile = 0.0, tense = 0.0
@@ -542,6 +558,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     var resizing = false
     var breathStart: Double? = nil
     var chime: NSSound?
+
+    /// Phát tiếng chuông. Giữ tham chiếu tới âm thanh: nếu là biến tạm, nó bị giải phóng ngay và không kêu.
+    func playBell(_ id: String) {
+        chime?.stop()
+        guard id != "none" else { chime = nil; return }
+        chime = Bundle.main.url(forResource: "bell-\(id)", withExtension: "wav")
+            .flatMap { NSSound(contentsOf: $0, byReference: true) }
+            ?? NSSound(contentsOfFile: "/System/Library/Sounds/Glass.aiff", byReference: true)
+        chime?.volume = 0.35
+        chime?.play()
+    }
     var lastBreath = CACurrentMediaTime()
     var lastBreathSlot = -1
     enum Look { case face, noFace, calibrating }
@@ -568,6 +595,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     func applicationDidFinishLaunching(_ n: Notification) {
         if renameLegacyBundleIfNeeded() { return }
+        if !UserDefaults.standard.bool(forKey: "anchorsResetV17") {
+            UserDefaults.standard.set(true, forKey: "anchorsResetV17")
+            UserDefaults.standard.removeObject(forKey: "anchors")
+            Prefs.anchor = nil
+        }
         setupPanel()
         setupStatusItem()
         analyzer.onSample = { [weak self] s in self?.handle(s) }
@@ -588,9 +620,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         }
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
                                                object: nil, queue: .main) { [weak self] _ in
-            guard let self else { return }
-            self.placePanel(width: self.panel.frame.width) // cắm/rút màn hình
+            self?.settleScreens() // cắm/rút màn hình, máy thức dậy
         }
+        watchSleepAndLock()
         refresh()
 
         // Cập nhật: kiểm tra 20 giây sau khi mở, rồi mỗi 4 giờ
@@ -719,7 +751,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     }
 
     func windowDidMove(_ n: Notification) {
-        guard !resizing else { return }
+        // Chỉ nhớ vị trí khi chính người dùng kéo ô (đang giữ chuột). Khi máy thức dậy hay cắm/rút màn hình,
+        // macOS tự dời cửa sổ; trước đây vị trí bị dời đó cũng bị nhớ, làm ô lệch khỏi chỗ camera.
+        guard !resizing, NSEvent.pressedMouseButtons != 0 else { return }
         // người dùng kéo ô: nhớ vị trí cho màn hình nơi ô được thả
         let center = NSPoint(x: panel.frame.midX, y: panel.frame.midY)
         let scr = NSScreen.screens.first { $0.frame.contains(center) } ?? currentScreen
@@ -787,6 +821,48 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     var meetingDevice: AVCaptureDevice?
     var askedCamera = false
 
+    /// Tắt hẳn camera khi máy ngủ, màn hình tắt hay bị khoá; bật lại khi người dùng quay lại.
+    func watchSleepAndLock() {
+        let ws = NSWorkspace.shared.notificationCenter
+        let pairs: [(Notification.Name, Notification.Name, String)] = [
+            (NSWorkspace.willSleepNotification, NSWorkspace.didWakeNotification, "sleep"),
+            (NSWorkspace.screensDidSleepNotification, NSWorkspace.screensDidWakeNotification, "screen"),
+            (NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.sessionDidBecomeActiveNotification, "session"),
+        ]
+        for (off, on, why) in pairs {
+            ws.addObserver(forName: off, object: nil, queue: .main) { [weak self] _ in self?.pause(why, true) }
+            ws.addObserver(forName: on, object: nil, queue: .main) { [weak self] _ in self?.pause(why, false) }
+        }
+        let dc = DistributedNotificationCenter.default()
+        dc.addObserver(forName: .init("com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in self?.pause("lock", true) }
+        dc.addObserver(forName: .init("com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in self?.pause("lock", false) }
+    }
+
+    /// Sau khi màn hình thay đổi (thức dậy, cắm/rút màn hình), macOS cần một lúc để xếp lại màn hình và thanh menu:
+    /// đặt lại ô nhắc ngay, rồi thêm vài lần nữa cho chắc nó về đúng chỗ cạnh camera.
+    func settleScreens() {
+        for delay in [0.0, 1.0, 3.0] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                if let s = self.activeWindowScreen(), Prefs.followScreen { self.currentScreenID = self.screenID(s) }
+                if !NSScreen.screens.contains(where: { self.screenID($0) == self.currentScreenID }) {
+                    self.currentScreenID = (NSScreen.main ?? NSScreen.screens.first).map(self.screenID)
+                }
+                self.placePanel(width: self.panel.frame.width)
+            }
+        }
+    }
+
+    func pause(_ why: String, _ on: Bool) {
+        if on { pausedFor.insert(why) } else { pausedFor.remove(why) }
+        // Thức dậy thì coi như đã mở lại màn hình (có máy không gửi đủ cặp thông báo)
+        if !on && why == "sleep" { pausedFor.remove("screen") }
+        if !on { settleScreens() }
+        ulog(on ? "tạm dừng camera (\(why))" : "hết tạm dừng (\(why)), còn: \(pausedFor.sorted())")
+        if on && breathStart != nil { endBreathing(skipped: true) }
+        refresh()
+        if !pausedFor.isEmpty { analyzer.stop() } // chắc chắn tắt, kể cả khi đang dò camera
+    }
+
     func refresh() {
         let status = AVCaptureDevice.authorizationStatus(for: .video)
         if status == .notDetermined && !askedCamera {
@@ -794,7 +870,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             AVCaptureDevice.requestAccess(for: .video) { _ in DispatchQueue.main.async { self.refresh() } }
         }
         let allowed = status == .authorized
-        let want = allowed && (Prefs.mode == .always || (Prefs.mode == .auto && inMeeting))
+        let want = allowed && pausedFor.isEmpty && (Prefs.mode == .always || (Prefs.mode == .auto && inMeeting))
         if want && !active {
             active = true
             temp = 0; shownTemp = 0; smile = 0; tense = 0
@@ -914,13 +990,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             panel.orderFrontRegardless()
             NSAnimationContext.runAnimationGroup { $0.duration = 0.3; panel.animator().alphaValue = 1 }
         }
-        if Prefs.breathSound {
-            // Giữ tham chiếu tới âm thanh: nếu là biến tạm, nó bị giải phóng ngay và không kêu.
-            chime = chime ?? Bundle.main.url(forResource: "bell", withExtension: "wav")
-                .flatMap { NSSound(contentsOf: $0, byReference: true) }
-                ?? NSSound(contentsOfFile: "/System/Library/Sounds/Glass.aiff", byReference: true)
-            chime?.stop(); chime?.volume = 0.6; chime?.play()
-        }
+        playBell(Prefs.breathBell)
         showMessage("Cùng thở nhé", seconds: nil, sizeFor: "Cùng thở nhé", trackWidth: 40)
     }
 
@@ -1082,7 +1152,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         addOptions(breathMenu, [("1 nhịp (10 giây)", 1), ("3 nhịp (30 giây)", 3), ("5 nhịp (50 giây)", 5)],
                    current: Double(Prefs.breathCycles), #selector(setBreathCycles(_:)))
         breathMenu.addItem(.separator())
-        breathMenu.addItem(check("Kêu chuông khi bắt đầu thở", Prefs.breathSound, #selector(toggleBreathSound)))
+        breathMenu.addItem(.sectionHeader(title: "Tiếng chuông (chọn để nghe thử)"))
+        for (id, name) in [("none", "Không chuông")] + Bells.all.map({ ($0.id, $0.name) }) {
+            let it = check(name, Prefs.breathBell == id, #selector(setBell(_:))); it.representedObject = id
+            breathMenu.addItem(it)
+        }
+        breathMenu.addItem(.separator())
         breathMenu.addItem(check("Nhắc cả khi không dùng camera", Prefs.breathAlways, #selector(toggleBreathAlways)))
         let breathShort = Prefs.breathMin <= 0 ? "tắt"
             : (breathOpts.first { abs($0.1 - Prefs.breathMin) < 0.001 }?.0.lowercased() ?? "")
@@ -1192,7 +1267,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     @objc func setBreathCycles(_ s: NSMenuItem) { Prefs.breathCycles = Int(s.representedObject as! Double) }
     @objc func toggleBreathAlways() { Prefs.breathAlways.toggle(); lastBreath = CACurrentMediaTime() }
     @objc func breatheNow() { startBreathing() }
-    @objc func toggleBreathSound() { Prefs.breathSound.toggle() }
+    @objc func setBell(_ s: NSMenuItem) {
+        let id = s.representedObject as! String
+        Prefs.breathBell = id
+        playBell(id) // nghe thử ngay
+    }
     @objc func toggleBreathOnClock() {
         Prefs.breathOnClock.toggle()
         lastBreath = CACurrentMediaTime()

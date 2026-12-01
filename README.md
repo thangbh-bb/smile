@@ -60,8 +60,8 @@ Lần đầu chạy, macOS sẽ hỏi quyền camera. Nếu đang dùng bản Sm
 | Thời gian nhắc, độ nhạy, các mục trong menu | `func menuNeedsUpdate` |
 | Kích thước, vị trí ô nhắc | `compact`, `defaultAnchor` |
 
-Tiếng chuông khi bắt đầu thở được tạo bằng [`sound/make-bell.py`](sound/make-bell.py)
-(đổi `f0` để chuông trầm hay thanh hơn, rồi chạy `python3 sound/make-bell.py sound/bell.wav`).
+5 tiếng chuông khi bắt đầu thở được tạo bằng [`sound/make-bells.py`](sound/make-bells.py)
+(sửa hoặc thêm tiếng chuông trong file đó, chạy `python3 sound/make-bells.py sound`, rồi thêm tên vào `enum Bells` trong `main.swift`).
 Biểu tượng app được vẽ bằng [`icon/make-icon.swift`](icon/make-icon.swift).
 
 ### 4. Gửi bản của bạn cho người khác
